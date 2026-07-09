@@ -1,0 +1,85 @@
+// schema de la base de datos - arca invoice lab v0.1
+// todo esto es simulado, no representa datos fiscales reales
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// configuracion del negocio, hay un solo registro (id fijo = 1)
+model BusinessSettings {
+  id             Int      @id @default(1)
+  businessName   String   @default("mi negocio")
+  cuit           String   @default("00-00000000-0") // solo texto, nunca se valida contra arca
+  taxCondition   String   @default("responsable inscripto")
+  pointOfSale    Int      @default(1)
+  invoiceType    String   @default("Factura C")
+  environment    String   @default("simulated") // siempre simulado en esta version
+  updatedAt      DateTime @updatedAt
+}
+
+model Client {
+  id             Int       @id @default(autoincrement())
+  name           String
+  documentType   String    // dni, cuit, cuil, etc
+  documentNumber String
+  taxCondition   String
+  email          String?
+  address        String?
+  createdAt      DateTime  @default(now())
+  invoices       Invoice[]
+}
+
+model Product {
+  id          Int      @id @default(autoincrement())
+  name        String
+  description String?
+  unitPrice   Float
+  ivaPercent  Float    @default(0) // se guarda aunque factura c no lo discrimine
+  category    String?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  items       InvoiceItem[]
+}
+
+model Invoice {
+  id                Int      @id @default(autoincrement())
+  invoiceNumber     Int      // numero correlativo simulado
+  pointOfSale       Int
+  invoiceType       String
+  issueDate         DateTime @default(now())
+  subtotal          Float
+  total             Float
+  notes             String?
+
+  // datos de autorizacion simulada (nunca son validos fiscalmente)
+  simulatedCae      String
+  simulatedCaeDue   DateTime
+  status            String   @default("authorized_simulated")
+
+  client            Client   @relation(fields: [clientId], references: [id])
+  clientId          Int
+
+  items             InvoiceItem[]
+
+  createdAt         DateTime @default(now())
+}
+
+model InvoiceItem {
+  id         Int     @id @default(autoincrement())
+  quantity   Float
+  unitPrice  Float   // precio al momento de facturar (por si el producto cambia despues)
+  ivaPercent Float
+  subtotal   Float
+
+  invoice    Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  invoiceId  Int
+
+  product    Product @relation(fields: [productId], references: [id])
+  productId  Int
+}
